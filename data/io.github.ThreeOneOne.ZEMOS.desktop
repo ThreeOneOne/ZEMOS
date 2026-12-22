@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ZEMOS
+Comment=Polowy PDA dla Linuksa
+Exec=zemos
+Icon=io.github.ThreeOneOne.ZEMOS
+Terminal=false
+Categories=Utility;FileManager;
+StartupNotify=true

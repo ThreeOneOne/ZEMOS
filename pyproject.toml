@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zemos-pda"
+version = "0.1.0"
+description = "ZEMOS — a field PDA for the Linux desktop"
+requires-python = ">=3.10"
+
+[project.gui-scripts]
+zemos = "zemos.__main__:main"
+
+[tool.setuptools]
+packages = ["zemos"]
+
+[tool.setuptools.package-data]
+zemos = ["style.css", "assets/*.svg"]

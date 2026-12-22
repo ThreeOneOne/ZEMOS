@@ -1,0 +1,23 @@
+name: ZEMOS tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0 xvfb xauth dbus-x11 desktop-file-utils
+      - name: Test model, configuration and archive
+        run: /usr/bin/python3 -m unittest discover -s tests -p test_core.py -v
+      - name: Test GTK and GIO with a virtual display
+        run: xvfb-run -a dbus-run-session -- /usr/bin/python3 -m unittest discover -s tests -p test_gtk.py -v
+      - name: Validate menu installation
+        run: |
+          HOME="$(mktemp -d)" /usr/bin/python3 install.py
+          desktop-file-validate data/io.github.ThreeOneOne.ZEMOS.desktop

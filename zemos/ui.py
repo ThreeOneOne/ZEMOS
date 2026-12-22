@@ -1,0 +1,387 @@
+"""Main PDA window and shortcut actions."""
+
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+
+from . import integration
+from .archive_view import ArchiveView
+from .editor import ShortcutEditor, choose_browser
+from .model import ICONS, KINDS, SECTIONS
+from .settings import Settings
+from .widgets import box, button, choose_path, clear, clipboard, ellipsized, escape_controller, label, scroll
+
+PAGES = {
+    "desktop": ("Pulpit", "user-desktop-symbolic"),
+    "archive": ("Archiwum", "folder-symbolic"),
+    "comms": ("Łączność", "network-wireless-symbolic"),
+    "programs": ("Programy i gry", "applications-games-symbolic"),
+}
+ACTION_ERRORS = (GLib.Error, ValueError, OSError, integration.LaunchError)
+
+
+class ZemosApplication(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="io.github.ThreeOneOne.ZEMOS",
+                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        provider = Gtk.CssProvider()
+        provider.load_from_path(str(Path(__file__).with_name("style.css")))
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        window = self.get_active_window()
+        if window is None:
+            window = ZemosWindow(self)
+        window.present()
+
+
+class ZemosWindow(Gtk.ApplicationWindow):
+    def __init__(self, app, settings=None):
+        super().__init__(application=app, title="ZEMOS · PDA", default_width=1080, default_height=700)
+        self.add_css_class("pda")
+        self.settings = settings or Settings()
+        result = self.settings.load()
+        self.shortcuts = result.shortcuts
+        self.page = "desktop"
+        shell = box(spacing=0)
+        shell.add_css_class("shell")
+        self.set_child(shell)
+
+        header = box(False, 10)
+        header.add_css_class("shell-header")
+        mark = label("Z", "brand-mark")
+        header.append(mark)
+        identity = box(spacing=1)
+        identity.set_hexpand(True)
+        identity.append(label("ZEMOS", "wordmark"))
+        self.section_label = ellipsized("Pulpit", "muted")
+        identity.append(self.section_label)
+        header.append(identity)
+        self.clock = label("", "clock")
+        header.append(self.clock)
+        shell.append(header)
+
+        screen = box(spacing=0)
+        screen.add_css_class("screen")
+        screen.set_vexpand(True)
+        shell.append(screen)
+        tabs = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                           min_children_per_line=2, max_children_per_line=4,
+                           row_spacing=6, column_spacing=6)
+        tabs.add_css_class("tabs")
+        self.tab_buttons = {}
+        for key, (title, icon) in PAGES.items():
+            tab = button(title, lambda key=key: self.switch(key), "tab", icon)
+            self.tab_buttons[key] = tab
+            tabs.append(tab)
+        screen.append(tabs)
+
+        self.stack = Gtk.Stack(hexpand=True, vexpand=True, hhomogeneous=False, vhomogeneous=False)
+        self.stack.add_css_class("pages")
+        screen.append(self.stack)
+        self.shortcut_lists = {}
+        self.stack.add_named(self.make_desktop(), "desktop")
+        self.archive = ArchiveView(self)
+        self.stack.add_named(self.archive, "archive")
+        self.stack.add_named(self.make_collection("comms"), "comms")
+        self.stack.add_named(self.make_collection("programs"), "programs")
+        self.status = label("Gotowy", "status", True)
+        self.status.set_selectable(True)
+        self.status.set_max_width_chars(92)
+        shell.append(self.status)
+        self.switch("desktop")
+        self.refresh_shortcuts()
+        self.update_clock()
+        self.clock_timer = GLib.timeout_add_seconds(1, self.update_clock)
+        escape_controller(self, self.go_back)
+        self.connect("close-request", self.close_requested)
+        if result.error:
+            GLib.idle_add(self.recovery_dialog, result)
+
+    def make_desktop(self):
+        content = box(spacing=14)
+        content.append(label("PULPIT", "heading"))
+        quick = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                            min_children_per_line=2, max_children_per_line=4,
+                            row_spacing=8, column_spacing=8)
+        for title, icon, action in (
+            ("Otwórz plik", "document-open-symbolic", lambda: self.open_chooser(False)),
+            ("Otwórz folder", "folder-open-symbolic", lambda: self.open_chooser(True)),
+            ("Przeglądarka", "web-browser-symbolic", self.open_browser),
+            ("Dodaj skrót", "list-add-symbolic", self.edit_shortcut),
+        ):
+            quick.append(button(title, action, "quick", icon))
+        content.append(quick)
+        content.append(label("Przypięte skróty", "subheading"))
+        content.append(self.make_shortcut_list("desktop"))
+        return content
+
+    def make_collection(self, page):
+        content = box(spacing=14)
+        header = box(False)
+        title = label(SECTIONS[page].upper(), "heading")
+        title.set_hexpand(True)
+        header.append(title)
+        header.append(button("Dodaj skrót", lambda: self.edit_shortcut(section=page),
+                             "accent", "list-add-symbolic"))
+        content.append(header)
+        if page == "comms":
+            content.append(button("Przeglądarka", self.open_browser, "quick", "web-browser-symbolic"))
+        content.append(self.make_shortcut_list(page))
+        return content
+
+    def make_shortcut_list(self, page):
+        rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True)
+        rows.add_css_class("shortcut-list")
+        rows.connect("row-activated", lambda _, row: self.launch(row.shortcut))
+        self.shortcut_lists[page] = rows
+        rows.set_placeholder(label("Brak zapisanych skrótów.", "empty", True))
+        return scroll(rows)
+
+    def switch(self, page):
+        self.page = page
+        self.stack.set_visible_child_name(page)
+        self.section_label.set_text(PAGES[page][0])
+        for key, tab in self.tab_buttons.items():
+            if key == page:
+                tab.add_css_class("active")
+            else:
+                tab.remove_css_class("active")
+
+    def update_clock(self):
+        self.clock.set_text(datetime.now().strftime("%H:%M"))
+        return GLib.SOURCE_CONTINUE
+
+    def set_status(self, text, error=False):
+        self.status.set_text(text)
+        if error:
+            self.status.add_css_class("error")
+        else:
+            self.status.remove_css_class("error")
+
+    def go_back(self):
+        if self.page != "archive":
+            return False
+        if self.archive.showing_preview:
+            return self.archive.close_preview()
+        if self.archive.directory != self.archive.directory.parent:
+            self.archive.go_up()
+            return True
+        return False
+
+    def close_requested(self, *_):
+        self.archive.shutdown()
+        GLib.source_remove(self.clock_timer)
+        return False
+
+    def shortcut_actions(self, item, problem):
+        menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=f"Opcje skrótu {item.name}")
+        menu.add_css_class("item-menu")
+        popover = Gtk.Popover()
+        actions = box(spacing=4)
+        actions.add_css_class("menu-actions")
+        entries = [
+            ("Wskaż ponownie" if problem else "Edytuj skrót", lambda: self.edit_shortcut(item)),
+            ("Odepnij od pulpitu" if item.pinned else "Przypnij do pulpitu", lambda: self.toggle_pin(item)),
+        ]
+        if item.kind == "steam":
+            entries.append(("Kopiuj AppID", lambda: self.copy_appid(item)))
+        entries.append(("Usuń skrót", lambda: self.remove_shortcut(item)))
+        for text, action in entries:
+            def activate(action=action):
+                popover.popdown()
+                action()
+            actions.append(button(text, activate))
+        popover.set_child(actions)
+        menu.set_popover(popover)
+        return menu
+
+    def row_content(self, item, problem):
+        content = box(False, 10)
+        content.add_css_class("shortcut")
+        icon = Gtk.Image.new_from_icon_name(ICONS[item.kind])
+        icon.add_css_class("shortcut-icon")
+        content.append(icon)
+        titles = box(spacing=3)
+        titles.set_hexpand(True)
+        titles.append(ellipsized(item.name, "item-title"))
+        detail = problem or (item.target if item.kind == "link" else KINDS[item.kind])
+        titles.append(ellipsized(detail, "warning" if problem else "muted"))
+        content.append(titles)
+        content.append(self.shortcut_actions(item, problem))
+        return content
+
+    def refresh_shortcuts(self):
+        for rows in self.shortcut_lists.values():
+            clear(rows)
+        clear(self.archive.saved_list)
+        for item in self.shortcuts:
+            problem = integration.unavailable(item)
+            if item.section == "archive":
+                content = box(False, 4)
+                action = button(item.name, lambda item=item: self.launch(item))
+                action.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+                action.set_hexpand(True)
+                action.set_tooltip_text(problem or item.name)
+                if problem:
+                    action.add_css_class("warning")
+                content.append(action)
+                content.append(self.shortcut_actions(item, problem))
+                self.archive.saved_list.append(content)
+            else:
+                row = Gtk.ListBoxRow()
+                row.shortcut = item
+                row.set_child(self.row_content(item, problem))
+                self.shortcut_lists[item.section].append(row)
+            if item.pinned:
+                row = Gtk.ListBoxRow()
+                row.shortcut = item
+                row.set_child(self.row_content(item, problem))
+                self.shortcut_lists["desktop"].append(row)
+        self.archive.saved.set_visible(self.archive.saved_list.get_first_child() is not None)
+
+    def commit(self, shortcuts, message):
+        try:
+            self.settings.save(shortcuts)
+        except (OSError, ValueError) as error:
+            self.set_status(f"Nie udało się zapisać ustawień. {error}", True)
+            return False
+        self.shortcuts = shortcuts
+        self.refresh_shortcuts()
+        self.set_status(message)
+        return True
+
+    def save_shortcut(self, item):
+        if any(previous.id == item.id for previous in self.shortcuts):
+            entries = [item if previous.id == item.id else previous for previous in self.shortcuts]
+        else:
+            order = max((previous.order for previous in self.shortcuts), default=-1) + 1
+            entries = [*self.shortcuts, replace(item, order=order)]
+        if self.commit(entries, f"Zapisano skrót „{item.name}”."):
+            return True
+        raise ValueError(self.status.get_text())
+
+    def edit_shortcut(self, existing=None, section=None, target=None, kind=None):
+        ShortcutEditor(self, self.save_shortcut, existing, section, target, kind)
+
+    def toggle_pin(self, item):
+        entries = [current.with_pin(not item.pinned) if current.id == item.id else current
+                   for current in self.shortcuts]
+        self.commit(entries, f"{'Odpięto' if item.pinned else 'Przypięto'} skrót „{item.name}”.")
+
+    def remove_shortcut(self, item):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True,
+                                   message_type=Gtk.MessageType.QUESTION,
+                                   text=f"Usunąć skrót „{item.name}”?")
+        dialog.add_button("Anuluj", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Usuń skrót", Gtk.ResponseType.YES)
+
+        def response(window, result):
+            window.destroy()
+            if result == Gtk.ResponseType.YES:
+                self.commit([current for current in self.shortcuts if current.id != item.id],
+                            f"Usunięto skrót „{item.name}”.")
+
+        dialog.connect("response", response)
+        dialog.present()
+
+    def recovery_dialog(self, result):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True,
+                                   message_type=Gtk.MessageType.WARNING,
+                                   text="Nie można odczytać skrótów.",
+                                   secondary_text=f"{result.error}\nWadliwy plik zostanie zachowany.")
+        dialog.add_button("Użyj pustego pulpitu", Gtk.ResponseType.NO)
+        if result.backup_available:
+            dialog.add_button("Przywróć kopię", Gtk.ResponseType.YES)
+
+        def response(window, choice):
+            window.destroy()
+            if choice not in (Gtk.ResponseType.NO, Gtk.ResponseType.YES):
+                return
+            try:
+                self.shortcuts = self.settings.recover(choice == Gtk.ResponseType.YES)
+                self.refresh_shortcuts()
+                self.set_status("Przywrócono kopię." if choice == Gtk.ResponseType.YES else "Otworzono pusty pulpit.")
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                self.set_status(f"Nie udało się przywrócić ustawień. {error}", True)
+
+        dialog.connect("response", response)
+        dialog.present()
+        return GLib.SOURCE_REMOVE
+
+    def open_chooser(self, directory):
+        choose_path(self, directory, self.open_archive, self.archive.directory)
+
+    def open_archive(self, path):
+        self.switch("archive")
+        self.archive.open_path(path)
+        self.set_status(f"Archiwum · {path.name or path}")
+
+    def open_external(self, path):
+        try:
+            integration.open_local(path)
+            self.set_status(f"Przekazano do systemu: {path.name or path}")
+        except ACTION_ERRORS as error:
+            self.set_status(str(error), True)
+
+    def run_app(self, app):
+        try:
+            integration.launch_app(app)
+            self.set_status(f"Przekazano do systemu: {app.get_display_name()}")
+            return True
+        except ACTION_ERRORS as error:
+            self.set_status(str(error), True)
+            return False
+
+    def open_browser(self):
+        if app := integration.default_browser():
+            self.run_app(app)
+        else:
+            choose_browser(self, self.run_app)
+
+    def copy_appid(self, item):
+        clipboard(self, item.target)
+        self.set_status(f"Skopiowano AppID {item.target}.")
+
+    def launch(self, item):
+        if problem := integration.unavailable(item):
+            self.refresh_shortcuts()
+            self.set_status(f"{problem} Użyj „Wskaż ponownie” w menu skrótu.", True)
+            return
+        try:
+            if item.kind == "app":
+                self.run_app(integration.find_app(item.target))
+            elif item.kind == "link":
+                integration.launch_link(item.target)
+                self.set_status(f"Przekazano do przeglądarki: {item.target}")
+            elif item.kind == "steam":
+                integration.launch_steam(item.target)
+                self.set_status("Przekazano do Steam.")
+            else:
+                self.open_archive(Path(item.target))
+        except ACTION_ERRORS as error:
+            self.set_status(str(error), True)
+            if item.kind == "steam":
+                self.steam_error(item, error)
+
+    def steam_error(self, item, error):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True,
+                                   message_type=Gtk.MessageType.ERROR,
+                                   text="Nie udało się przekazać gry do Steam.",
+                                   secondary_text=str(error))
+        dialog.add_button("Zamknij", Gtk.ResponseType.CLOSE)
+        dialog.add_button("Kopiuj AppID", Gtk.ResponseType.APPLY)
+
+        def response(window, choice):
+            if choice == Gtk.ResponseType.APPLY:
+                self.copy_appid(item)
+            window.destroy()
+
+        dialog.connect("response", response)
+        dialog.present()
