@@ -28,6 +28,8 @@ Przygotuj folder **Wyprawa Łódź** z plikami `opis.txt` w UTF-8, `mapa.jpg` i 
 - [ ] W dużym folderze szybko przełączaj zdjęcia i notatki. Ostatni wybór pozostaje w podglądzie po zakończeniu wcześniejszych odczytów.
 - [ ] Jeżeli sesja nie ma obsługi Steam, użyj „Kopiuj AppID”, wklej do notatnika i sprawdź numer. Przy braku domyślnej przeglądarki sprawdź okno wyboru programu.
 - [ ] Odtwórz konfigurację z kopii oraz uruchom pusty pulpit w profilu tymczasowym.
+- [ ] W tymczasowym profilu po pierwszym zapisie sprawdź obecność kopii. Zamknij ZEMOS i zmień nazwę głównego pliku. Przy ponownym uruchomieniu aplikacja powinna zaproponować przywrócenie kopii.
+- [ ] W profilu tymczasowym otwórz aplikację i dopisz spację na końcu pliku JSON poza ZEMOS. Spróbuj zmienić nazwę skrótu w PDA. Aplikacja powinna zgłosić konflikt i zachować wersję z dysku.
 
 Do próby odzyskiwania zamknij wszystkie okna ZEMOS. W jednym terminalu utwórz osobny katalog i uruchom aplikację z tym profilem.
 
@@ -78,6 +80,7 @@ Dodatkowy workflow [ZEMOS tests](https://github.com/ThreeOneOne/ZEMOS/actions/wo
 | `zemos/model.py`, `zemos/settings.py` | Walidacja celów i format JSON w wersji 1, zapis atomowy, odzyskiwanie |
 | `zemos/archive.py`, `zemos/directory_view.py` | Odczyt folderów, limit tekstu i lista z ponownym użyciem wierszy |
 | `zemos/archive_view.py` | Obsługa katalogu i podglądu w tle, zoom, pomijanie nieaktualnych wyników |
+| `zemos/background.py` | Wspólna kolejka odczytów i sprawdzania dostępności, anulowanie nieaktualnych zadań oraz przekazanie wyników do GTK |
 | `zemos/integration.py` | GIO, widoczne wpisy aplikacji i obsługa protokołów |
 | `zemos/style.css`, `zemos/assets/` | Kolory, typografia, ikony i tekstura obudowy |
 | `install.py`, `data/` | Instalacja na koncie użytkownika i wpis menu |

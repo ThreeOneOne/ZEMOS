@@ -5,8 +5,7 @@ from pathlib import Path
 from gi.repository import Gtk
 
 from . import integration
-from .archive import preview_kind
-from .model import DEFAULT_SECTION, KINDS, SECTIONS, Shortcut, ValidationError
+from .model import DEFAULT_SECTION, KINDS, SECTIONS, Shortcut, ValidationError, local_problem
 from .widgets import box, button, choose_path, clear, ellipsized, label, modal, scroll
 
 
@@ -83,6 +82,7 @@ class AppPicker(Gtk.Box):
 class ShortcutEditor:
     def __init__(self, parent, save, existing=None, section=None, target=None, kind=None):
         self.save_callback = save
+        self.tasks = parent.tasks
         self.existing = existing
         self.initial_target = target
         self.initial_kind = existing.kind if existing else kind or ("link" if section == "comms" else "app")
@@ -118,7 +118,8 @@ class ShortcutEditor:
         actions = box(False)
         actions.set_halign(Gtk.Align.END)
         actions.append(button("Anuluj", lambda: self.window.close()))
-        actions.append(button("Zapisz skrót", self.save, "accent"))
+        self.save_button = button("Zapisz skrót", self.save, "accent")
+        actions.append(self.save_button)
         actions.add_css_class("dialog-actions")
         layout = box(spacing=0)
         layout.append(scroll(self.content))
@@ -126,6 +127,7 @@ class ShortcutEditor:
         layout.append(actions)
         self.window = modal(parent, "ZEMOS · Skrót", layout, 490)
         self.window.set_default_size(490, 640)
+        self.window.connect("close-request", self.close_requested)
         self.kind.connect("notify::selected", self.change_kind)
         self.change_kind(initial=True)
         self.window.present()
@@ -133,6 +135,10 @@ class ShortcutEditor:
     @property
     def selected_kind(self):
         return list(KINDS)[self.kind.get_selected()]
+
+    def close_requested(self, *_):
+        self.tasks.cancel("editor")
+        return False
 
     def section_changed(self, *_):
         self.automatic_section = False
@@ -173,8 +179,10 @@ class ShortcutEditor:
                     "Z adresu strony gry /app/12345/ przepisz same cyfry, np. 12345.", "muted", True))
 
     def choose_local(self):
-        choose_path(self.window, self.selected_kind == "folder", self.path_selected,
-                    self.error.set_text, self.target.get_text())
+        directory = self.selected_kind == "folder"
+        target = Path(self.target.get_text())
+        choose_path(self.window, directory, self.path_selected, self.error.set_text,
+                    target if directory else target.parent)
 
     def suggest_name(self, name):
         current = self.name.get_text().strip()
@@ -199,15 +207,31 @@ class ShortcutEditor:
                     raise ValidationError("Wybierz aplikację z listy wyników.")
             else:
                 target = self.target.get_text()
-            if self.selected_kind == "file" and not preview_kind(target):
-                raise ValidationError("Wybierz plik TXT, LOG, MD, JPG, JPEG lub PNG.")
             item = Shortcut.create(self.name.get_text(), self.selected_kind, target,
                                    list(SECTIONS)[self.section.get_selected()], self.pinned.get_active(),
                                    self.existing.order if self.existing else 0,
                                    self.existing.id if self.existing else None)
-            problem = integration.unavailable(item)
-            if problem:
-                raise ValidationError(problem)
+        except ValueError as error:
+            self.error.set_text(str(error))
+            return
+        if item.kind in ("file", "folder"):
+            self.error.set_text("")
+            self.content.set_sensitive(False)
+            self.save_button.set_sensitive(False)
+            self.save_button.set_label("Sprawdzanie…")
+            self.tasks.submit("editor", local_problem, (item,),
+                              lambda problem, error: self.finish_save(item, problem or error))
+        else:
+            self.finish_save(item, integration.unavailable(item))
+
+    def finish_save(self, item, problem):
+        self.content.set_sensitive(True)
+        self.save_button.set_sensitive(True)
+        self.save_button.set_label("Zapisz skrót")
+        if problem:
+            self.error.set_text(str(problem))
+            return
+        try:
             if self.save_callback(item):
                 self.window.close()
         except (ValueError, OSError) as error:

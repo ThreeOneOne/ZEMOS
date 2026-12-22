@@ -55,7 +55,7 @@ Jeśli Steam nie przyjmuje żądania, użyj **Kopiuj AppID** i sprawdź, czy zai
 
 ### Skróty i kopia zapasowa
 
-Ustawienia są w `$XDG_CONFIG_HOME/zemos/shortcuts.json`, domyślnie w `~/.config/zemos/shortcuts.json`. Poprzedni poprawny zapis trafia do `shortcuts.json.bak`. Przy uszkodzeniu konfiguracji wybierz przywrócenie kopii, jeśli jest dostępna, lub pusty pulpit. ZEMOS zachowuje uszkodzony plik pod nazwą `shortcuts.json.corrupt-…`.
+Ustawienia są w `$XDG_CONFIG_HOME/zemos/shortcuts.json`, domyślnie w `~/.config/zemos/shortcuts.json`. Przy pierwszym zapisie powstaje też `shortcuts.json.bak`. Kolejne zapisy zachowują w nim poprzednią poprawną wersję. Jeżeli główny plik zniknie lub będzie uszkodzony, wybierz przywrócenie dostępnej kopii lub pusty pulpit. ZEMOS zachowuje uszkodzony plik pod nazwą `shortcuts.json.corrupt-…`.
 
 Odpięcie zostawia skrót w jego sekcji. Usunięcie kasuje wyłącznie wpis w ZEMOS.
 

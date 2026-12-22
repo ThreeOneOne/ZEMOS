@@ -1,6 +1,5 @@
 """Responsive archive browser; directory, text and image reads run off the GTK thread."""
 
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
@@ -42,8 +41,7 @@ class ArchiveView(Gtk.Box):
         self.directory = Path.home()
         self.selected = None
         self.return_path = None
-        self.pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="zemos-archive")
-        self.pending = {}
+        self.tasks = window.tasks
         self.compact = True
         self.zoom = None
         self.fit_timer = None
@@ -135,32 +133,6 @@ class ArchiveView(Gtk.Box):
         self.back.set_visible(self.showing_preview)
         return GLib.SOURCE_REMOVE
 
-    def cancel(self, channel):
-        previous = self.pending.pop(channel, None)
-        if previous is not None:
-            previous.cancel()
-
-    def submit(self, channel, function, args, callback):
-        if self.stopped:
-            return
-        self.cancel(channel)
-        future = self.pool.submit(function, *args)
-        self.pending[channel] = future
-
-        def finish(task):
-            if self.stopped or self.pending.get(channel) is not task:
-                return GLib.SOURCE_REMOVE
-            del self.pending[channel]
-            try:
-                result = task.result()
-            except Exception as error:
-                callback(None, error)
-            else:
-                callback(result, None)
-            return GLib.SOURCE_REMOVE
-
-        future.add_done_callback(lambda task: GLib.idle_add(finish, task))
-
     def navigate(self, path, select=None):
         self.reset_preview()
         self.directory = Path(path)
@@ -171,7 +143,7 @@ class ArchiveView(Gtk.Box):
         self.folder_actions.set_sensitive(False)
         self.rows.populate([])
         self.list_status.set_text("Odczyt folderu…")
-        self.submit("directory", list_directory, (self.directory,), self.directory_loaded)
+        self.tasks.submit("directory", list_directory, (self.directory,), self.directory_loaded)
 
     def directory_loaded(self, entries, error):
         if error:
@@ -220,7 +192,7 @@ class ArchiveView(Gtk.Box):
             self.fit_timer = None
 
     def reset_preview(self):
-        self.cancel("preview")
+        self.tasks.cancel("preview")
         self.cancel_fit()
         self.selected = None
         self.picture = None
@@ -258,7 +230,7 @@ class ArchiveView(Gtk.Box):
         self.preview_actions.append(button("Przypnij", lambda: self.window.pin_path(path, "file")))
         if kind == "text":
             self.preview_body.append(label("Ładowanie podglądu…", "muted"))
-            self.submit("preview", read_text, (path,), self.text_loaded)
+            self.tasks.submit("preview", read_text, (path,), self.text_loaded)
         else:
             self.preview_image()
 
@@ -322,8 +294,8 @@ class ArchiveView(Gtk.Box):
         viewport_height = max(1, self.image_scroll.get_height())
         if zoom is None and min(viewport_width, viewport_height) == 1:
             return
-        self.submit("preview", load_image,
-                    (self.selected, viewport_width, viewport_height, zoom), self.image_loaded)
+        self.tasks.submit("preview", load_image,
+                          (self.selected, viewport_width, viewport_height, zoom), self.image_loaded)
 
     def image_loaded(self, result, error):
         if error:
@@ -353,5 +325,3 @@ class ArchiveView(Gtk.Box):
     def shutdown(self):
         self.stopped = True
         self.cancel_fit()
-        self.pending.clear()
-        self.pool.shutdown(wait=False, cancel_futures=True)

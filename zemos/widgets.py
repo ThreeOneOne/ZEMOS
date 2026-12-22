@@ -30,6 +30,8 @@ def box(vertical=True, spacing=10):
 
 def label(text="", css=None, wrap=False):
     widget = Gtk.Label(label=text, xalign=0, wrap=wrap)
+    if wrap:
+        widget.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
     if css:
         widget.add_css_class(css)
     return widget
@@ -77,7 +79,7 @@ def clipboard(widget, text):
     widget.get_clipboard().set(text)
 
 
-def choose_path(parent, directory, callback, on_error, initial=None):
+def choose_path(parent, directory, callback, on_error, initial_folder=None):
     if getattr(parent, "path_chooser", None) is not None:
         return
     action = Gtk.FileChooserAction.SELECT_FOLDER if directory else Gtk.FileChooserAction.OPEN
@@ -91,13 +93,10 @@ def choose_path(parent, directory, callback, on_error, initial=None):
         for extension in sorted(TEXT_TYPES | IMAGE_TYPES):
             supported.add_suffix(extension[1:])
         chooser.add_filter(supported)
-    if initial:
-        path = Path(initial)
+    if initial_folder and initial_folder.is_absolute():
         try:
-            if path.is_absolute():
-                start = path if path.is_dir() else path.parent
-                chooser.set_current_folder(Gio.File.new_for_path(str(start)))
-        except (OSError, GLib.Error):
+            chooser.set_current_folder(Gio.File.new_for_path(str(initial_folder)))
+        except GLib.Error:
             # A moved file can still be replaced from the chooser's default folder.
             pass
 
