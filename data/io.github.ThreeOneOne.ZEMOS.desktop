@@ -1,9 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=ZEMOS
+GenericName=Field PDA
+GenericName[pl]=Polowy PDA
 Comment=Polowy PDA dla Linuksa
 Exec=zemos
 Icon=io.github.ThreeOneOne.ZEMOS
 Terminal=false
-Categories=Utility;FileManager;
+Categories=Utility;
+Keywords=PDA;Steam;archive;shortcuts;
+Keywords[pl]=PDA;Steam;archiwum;skróty;
 StartupNotify=true
