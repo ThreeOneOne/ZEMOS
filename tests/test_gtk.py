@@ -7,23 +7,13 @@ import time
 import unittest
 from unittest.mock import patch
 
-try:
-    import gi
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Gdk", "4.0")
-    gi.require_version("GdkPixbuf", "2.0")
-    from gi.repository import GdkPixbuf, Gio, GLib, Gtk
-except (ImportError, ValueError):
-    raise unittest.SkipTest("GTK 4/PyGObject are not installed.")
-
-from zemos import integration
-from zemos.editor import ShortcutEditor
 from zemos.model import Shortcut
 from zemos.settings import Settings
-from zemos.ui import ZemosApplication, ZemosWindow
 
 
 def pump_until(condition, seconds=5):
+    from gi.repository import GLib
+
     deadline = time.monotonic() + seconds
     context = GLib.MainContext.default()
     while time.monotonic() < deadline:
@@ -38,11 +28,31 @@ def pump_until(condition, seconds=5):
 class GtkIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory()
-        cls.root = Path(cls.temp.name)
-        cls.environment = patch.dict(os.environ, {"XDG_DATA_HOME": str(cls.root / "share"),
-                                                   "XDG_CONFIG_HOME": str(cls.root / "config")})
-        cls.environment.start()
+        # GTK can cache XDG paths during import. Isolate MIME associations first.
+        desktop = tempfile.TemporaryDirectory(prefix="zemos-desktop-")
+        cls.addClassCleanup(desktop.cleanup)
+        cls.root = Path(desktop.name)
+        environment = patch.dict(os.environ, {
+            "XDG_DATA_HOME": str(cls.root / "share"),
+            "XDG_CONFIG_HOME": str(cls.root / "config"),
+            "XDG_CACHE_HOME": str(cls.root / "cache"),
+        })
+        environment.start()
+        cls.addClassCleanup(environment.stop)
+        try:
+            import gi
+            gi.require_version("Gtk", "4.0")
+            gi.require_version("Gdk", "4.0")
+            gi.require_version("GdkPixbuf", "2.0")
+        except (ImportError, ValueError):
+            raise unittest.SkipTest("GTK 4/PyGObject are not installed.")
+        from gi.repository import GLib
+        from zemos.ui import ZemosApplication
+
+        if (Path(GLib.get_user_config_dir()) != cls.root / "config"
+                or Path(GLib.get_user_data_dir()) != cls.root / "share"):
+            raise RuntimeError("Run test_gtk.py in its own Python process to isolate desktop settings.")
+        (cls.root / "config").mkdir(exist_ok=True)
         entries = cls.root / "share/applications"
         entries.mkdir(parents=True)
         cls.marker = cls.root / "launched"
@@ -66,10 +76,13 @@ class GtkIntegrationTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.app.quit()
-        cls.environment.stop()
-        cls.temp.cleanup()
 
     def test_pda_session(self):
+        from gi.repository import GdkPixbuf, Gtk
+        from zemos import integration
+        from zemos.editor import ShortcutEditor
+        from zemos.ui import ZemosWindow
+
         settings = Settings(self.root / "settings.json")
         window = ZemosWindow(self.app, settings)
         window.present()
@@ -108,9 +121,10 @@ class GtkIntegrationTest(unittest.TestCase):
         self.assertTrue(pump_until(lambda: isinstance(archive.preview_body.get_first_child(), Gtk.ScrolledWindow)))
         self.assertEqual(archive.selected, note)
         window.open_archive(image)
-        self.assertTrue(pump_until(lambda: isinstance(archive.preview_body.get_last_child(), Gtk.ScrolledWindow)))
+        self.assertTrue(pump_until(lambda: archive.picture.get_paintable() is not None))
+        initial_image = archive.picture.get_paintable()
         archive.set_zoom(1.0)
-        self.assertTrue(pump_until(lambda: isinstance(archive.preview_body.get_last_child(), Gtk.ScrolledWindow)))
+        self.assertTrue(pump_until(lambda: archive.picture.get_paintable() != initial_image))
         window.switch("comms")
         window.switch("archive")
         self.assertEqual(archive.selected, image)

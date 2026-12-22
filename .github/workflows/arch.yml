@@ -15,7 +15,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git python python-gobject gtk4 gdk-pixbuf2 \
             librsvg adwaita-icon-theme python-build python-installer python-setuptools python-wheel
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build a local package as an unprivileged user
@@ -27,7 +27,7 @@ jobs:
           cd /home/builder/zemos
           runuser -u builder -- makepkg --cleanbuild --clean
           cp -- zemos-*.pkg.tar.zst "$GITHUB_WORKSPACE/"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: zemos-arch-${{ github.sha }}
           path: zemos-*.pkg.tar.zst
