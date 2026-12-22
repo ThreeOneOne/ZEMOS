@@ -2,8 +2,8 @@
 
 import codecs
 from dataclasses import dataclass
+import os
 from pathlib import Path
-import stat
 
 TEXT_TYPES = {".txt", ".log", ".md"}
 IMAGE_TYPES = {".jpg", ".jpeg", ".png"}
@@ -24,15 +24,18 @@ class TextPreview:
 
 def list_directory(path):
     entries = []
-    for child in Path(path).iterdir():
-        try:
-            mode = child.stat().st_mode
-            if stat.S_ISDIR(mode) or stat.S_ISREG(mode):
-                entries.append(Entry(child, stat.S_ISDIR(mode)))
-        except OSError:
-            # Retain unavailable entries so the user can see what failed.
-            entries.append(Entry(child, False))
-    return sorted(entries, key=lambda entry: (not entry.is_dir, entry.path.name.casefold()))
+    with os.scandir(path) as children:
+        for child in children:
+            try:
+                directory = child.is_dir()
+                if not directory and not child.is_file():
+                    continue
+            except OSError:
+                # Surface the error when the user selects this entry.
+                directory = False
+            entries.append(Entry(Path(child.path), directory))
+    entries.sort(key=lambda entry: (not entry.is_dir, entry.path.name.casefold()))
+    return entries
 
 
 def preview_kind(path):
@@ -56,3 +59,15 @@ def read_text(path):
     if "\x00" in content:
         raise ValueError("Plik zawiera dane binarne.")
     return TextPreview(content, truncated)
+
+
+def describe_error(error):
+    if isinstance(error, PermissionError):
+        return "Brak uprawnień do odczytu. Sprawdź dostęp do pliku lub folderu."
+    if isinstance(error, FileNotFoundError):
+        return "Plik lub folder został przeniesiony albo usunięty."
+    if isinstance(error, UnicodeDecodeError):
+        return "Zapisz tekst w kodowaniu UTF-8 lub otwórz go w systemie."
+    if isinstance(error, UnicodeEncodeError):
+        return "Nazwa pliku zawiera znaki spoza UTF-8."
+    return str(error)

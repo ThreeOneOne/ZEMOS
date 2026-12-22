@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from gi.repository import Gdk, Gio, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+
+from .archive import IMAGE_TYPES, TEXT_TYPES
 
 ASSETS = Path(__file__).with_name("assets")
 CUSTOM_ICONS = {
@@ -72,25 +74,43 @@ def scroll(child):
 
 
 def clipboard(widget, text):
-    widget.get_clipboard().set_text(text)
+    widget.get_clipboard().set(text)
 
 
-def choose_path(parent, directory, callback, initial=None):
+def choose_path(parent, directory, callback, on_error, initial=None):
+    if getattr(parent, "path_chooser", None) is not None:
+        return
     action = Gtk.FileChooserAction.SELECT_FOLDER if directory else Gtk.FileChooserAction.OPEN
     title = "Wybierz folder" if directory else "Wybierz plik"
     chooser = Gtk.FileChooserNative.new(title, parent, action, "Wybierz", "Anuluj")
+    parent.path_chooser = chooser
+    chooser.set_modal(True)
+    if not directory:
+        supported = Gtk.FileFilter()
+        supported.set_name("Tekst i zdjęcia")
+        for extension in sorted(TEXT_TYPES | IMAGE_TYPES):
+            supported.add_suffix(extension[1:])
+        chooser.add_filter(supported)
     if initial:
         path = Path(initial)
-        start = path if path.is_dir() else path.parent
-        if start.is_dir():
-            chooser.set_current_folder(Gio.File.new_for_path(str(start)))
+        try:
+            if path.is_absolute():
+                start = path if path.is_dir() else path.parent
+                chooser.set_current_folder(Gio.File.new_for_path(str(start)))
+        except (OSError, GLib.Error):
+            # A moved file can still be replaced from the chooser's default folder.
+            pass
 
     def response(dialog, result):
-        if result == Gtk.ResponseType.ACCEPT:
-            file = dialog.get_file()
-            if file and file.get_path():
-                callback(Path(file.get_path()))
+        file = dialog.get_file() if result == Gtk.ResponseType.ACCEPT else None
+        parent.path_chooser = None
         dialog.destroy()
+        if file:
+            path = file.get_path()
+            if path is None:
+                on_error("Wybierz plik lub folder dostępny na lokalnym dysku.")
+            else:
+                callback(Path(path))
 
     chooser.connect("response", response)
     chooser.show()
@@ -98,15 +118,25 @@ def choose_path(parent, directory, callback, initial=None):
 
 def escape_controller(widget, callback):
     controller = Gtk.EventControllerKey()
-    controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-    controller.connect("key-pressed", lambda _, key, *args: bool(callback()) if key == Gdk.KEY_Escape else False)
+
+    def key_pressed(_, key, *args):
+        if key != Gdk.KEY_Escape:
+            return False
+        return callback()
+
+    controller.connect("key-pressed", key_pressed)
     widget.add_controller(controller)
 
 
 def modal(parent, title, content, width=480):
     window = Gtk.Window(title=title, transient_for=parent, modal=True,
-                        default_width=width, resizable=True)
+                        default_width=width, resizable=True, destroy_with_parent=True)
     window.add_css_class("dialog-shell")
     window.set_child(content)
-    escape_controller(window, lambda: (window.close(), True)[1])
+
+    def dismiss():
+        window.close()
+        return True
+
+    escape_controller(window, dismiss)
     return window

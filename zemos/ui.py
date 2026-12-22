@@ -11,7 +11,10 @@ from .archive_view import ArchiveView
 from .editor import ShortcutEditor, choose_browser
 from .model import ICONS, KINDS, SECTIONS
 from .settings import Settings
-from .widgets import ASSETS, box, button, choose_path, clear, clipboard, ellipsized, escape_controller, icon_image, label, scroll
+from .widgets import (
+    ASSETS, box, button, choose_path, clear, clipboard, ellipsized, escape_controller,
+    icon_image, label, scroll,
+)
 
 PAGES = {
     "desktop": ("Pulpit", "user-desktop-symbolic"),
@@ -97,6 +100,9 @@ class ZemosWindow(Gtk.ApplicationWindow):
         self.status.set_max_width_chars(92)
         shell.append(self.status)
         self.switch("desktop")
+        self.refresh_shortcuts()
+        self.app_monitor = Gio.AppInfoMonitor.get()
+        self.app_monitor_handler = self.app_monitor.connect("changed", lambda *_: self.refresh_shortcuts())
         self.update_clock()
         self.clock_timer = GLib.timeout_add_seconds(1, self.update_clock)
         escape_controller(self, self.go_back)
@@ -153,7 +159,6 @@ class ZemosWindow(Gtk.ApplicationWindow):
                 tab.add_css_class("active")
             else:
                 tab.remove_css_class("active")
-        self.refresh_shortcuts()
 
     def update_clock(self):
         self.clock.set_text(datetime.now().strftime("%H:%M"))
@@ -177,6 +182,7 @@ class ZemosWindow(Gtk.ApplicationWindow):
         return False
 
     def close_requested(self, *_):
+        self.app_monitor.disconnect(self.app_monitor_handler)
         self.archive.shutdown()
         GLib.source_remove(self.clock_timer)
         return False
@@ -219,11 +225,12 @@ class ZemosWindow(Gtk.ApplicationWindow):
         return content
 
     def refresh_shortcuts(self):
+        apps = integration.app_catalog() if any(item.kind == "app" for item in self.shortcuts) else {}
         for rows in self.shortcut_lists.values():
             clear(rows)
         clear(self.archive.saved_list)
         for item in self.shortcuts:
-            problem = integration.unavailable(item)
+            problem = integration.unavailable(item, apps)
             if item.section == "archive":
                 content = box(False, 4)
                 action = button(item.name, lambda item=item: self.launch(item))
@@ -271,6 +278,16 @@ class ZemosWindow(Gtk.ApplicationWindow):
     def edit_shortcut(self, existing=None, section=None, target=None, kind=None):
         ShortcutEditor(self, self.save_shortcut, existing, section, target, kind)
 
+    def pin_path(self, path, kind):
+        for item in self.shortcuts:
+            if item.kind == kind and item.target == str(path):
+                if item.pinned:
+                    self.set_status(f"„{item.name}” jest już na pulpicie.")
+                else:
+                    self.toggle_pin(item)
+                return
+        self.edit_shortcut(section="archive", target=path, kind=kind)
+
     def toggle_pin(self, item):
         entries = [current.with_pin(not item.pinned) if current.id == item.id else current
                    for current in self.shortcuts]
@@ -317,11 +334,12 @@ class ZemosWindow(Gtk.ApplicationWindow):
         return GLib.SOURCE_REMOVE
 
     def open_chooser(self, directory):
-        choose_path(self, directory, self.open_archive, self.archive.directory)
+        choose_path(self, directory, lambda path: self.open_archive(path, directory),
+                    lambda message: self.set_status(message, True), self.archive.directory)
 
-    def open_archive(self, path):
+    def open_archive(self, path, directory=None):
         self.switch("archive")
-        self.archive.open_path(path)
+        self.archive.open_path(path, directory)
         self.set_status(f"Archiwum · {path.name or path}")
 
     def open_external(self, path):
@@ -351,13 +369,14 @@ class ZemosWindow(Gtk.ApplicationWindow):
         self.set_status(f"Skopiowano AppID {item.target}.")
 
     def launch(self, item):
-        if problem := integration.unavailable(item):
+        apps = integration.app_catalog() if item.kind == "app" else {}
+        if problem := integration.unavailable(item, apps):
             self.refresh_shortcuts()
             self.set_status(f"{problem} Użyj „Wskaż ponownie” w menu skrótu.", True)
             return
         try:
             if item.kind == "app":
-                self.run_app(integration.find_app(item.target))
+                self.run_app(apps[item.target])
             elif item.kind == "link":
                 integration.launch_link(item.target)
                 self.set_status(f"Przekazano do przeglądarki: {item.target}")
@@ -365,7 +384,7 @@ class ZemosWindow(Gtk.ApplicationWindow):
                 integration.launch_steam(item.target)
                 self.set_status("Przekazano do Steam.")
             else:
-                self.open_archive(Path(item.target))
+                self.open_archive(Path(item.target), item.kind == "folder")
         except ACTION_ERRORS as error:
             self.set_status(str(error), True)
             if item.kind == "steam":

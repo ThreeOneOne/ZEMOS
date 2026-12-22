@@ -12,27 +12,26 @@ class LaunchError(RuntimeError):
     pass
 
 
+def app_catalog():
+    """Resolve only IDs exported by the desktop, including visible Flatpak apps."""
+    return {app.get_id(): app for app in Gio.AppInfo.get_all() if app.get_id() and app.should_show()}
+
+
 def installed_apps():
-    apps = {}
-    for app in Gio.AppInfo.get_all():
-        identity = app.get_id()
-        if identity and app.should_show():
-            apps[identity] = app
-    return sorted(apps.values(), key=lambda app: (app.get_display_name().casefold(), app.get_id()))
+    return sorted(app_catalog().values(), key=lambda app: (app.get_display_name().casefold(), app.get_id()))
 
 
 def find_app(identity):
-    # DesktopAppInfo resolves the installed entry, including exported Flatpak entries.
-    return Gio.DesktopAppInfo.new(identity)
+    return app_catalog().get(identity)
 
 
-def unavailable(shortcut):
-    problem = local_problem(shortcut)
-    if problem:
-        return problem
-    if shortcut.kind == "app" and find_app(shortcut.target) is None:
-        return "Aplikacja nie jest już dostępna w menu systemu."
-    return None
+def unavailable(shortcut, apps=None):
+    if shortcut.kind == "app":
+        if apps is None:
+            apps = app_catalog()
+        if shortcut.target not in apps:
+            return "Aplikacja jest niedostępna w menu systemu."
+    return local_problem(shortcut)
 
 
 def launch_app(app):
