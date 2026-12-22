@@ -12,6 +12,10 @@ CUSTOM_ICONS = {
     "folder-symbolic": "archive.svg",
     "network-wireless-symbolic": "comms.svg",
     "applications-games-symbolic": "programs.svg",
+    "document-open-symbolic": "document.svg",
+    "folder-open-symbolic": "open-folder.svg",
+    "web-browser-symbolic": "browser.svg",
+    "list-add-symbolic": "add.svg",
 }
 
 
@@ -56,6 +60,22 @@ def button(text, callback, css=None, icon=None):
     if css:
         widget.add_css_class(css)
     widget.connect("clicked", lambda *_: callback())
+    return widget
+
+
+def quick_button(title, icon, action_name, accelerator):
+    widget = Gtk.Button(action_name=action_name)
+    widget.add_css_class("quick")
+    content = box(False, 10)
+    image = icon_image(icon)
+    image.set_pixel_size(36)
+    content.append(image)
+    caption = box(spacing=4)
+    caption.append(label(title, "item-title", True))
+    _, key, modifiers = Gtk.accelerator_parse(accelerator)
+    caption.append(label(Gtk.accelerator_get_label(key, modifiers), "key-hint"))
+    content.append(caption)
+    widget.set_child(content)
     return widget
 
 

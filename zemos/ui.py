@@ -10,11 +10,11 @@ from . import integration
 from .archive_view import ArchiveView
 from .background import BackgroundTasks
 from .editor import ShortcutEditor, choose_browser
-from .model import ICONS, KINDS, SECTIONS, local_problem, local_problems
+from .model import ICONS, SECTIONS, local_problem, local_problems
 from .settings import Settings
 from .widgets import (
     ASSETS, box, button, choose_path, clear, clipboard, ellipsized, escape_controller,
-    icon_image, label, scroll,
+    icon_image, label, quick_button, scroll,
 )
 
 PAGES = {
@@ -83,8 +83,13 @@ class ZemosWindow(Gtk.ApplicationWindow):
                            row_spacing=6, column_spacing=6)
         tabs.add_css_class("tabs")
         self.tab_buttons = {}
-        for key, (title, icon) in PAGES.items():
-            tab = button(title, lambda key=key: self.switch(key), "tab", icon)
+        for number, (key, (title, icon)) in enumerate(PAGES.items(), start=1):
+            def activate_page(key=key):
+                self.switch(key)
+
+            tab = button(title, activate_page, "tab", icon)
+            self.bind_action(f"show-{key}", f"<Alt>{number}", activate_page)
+            tab.set_tooltip_text(f"{title} · Alt+{number}")
             self.tab_buttons[key] = tab
             tabs.append(tab)
         screen.append(tabs)
@@ -116,19 +121,25 @@ class ZemosWindow(Gtk.ApplicationWindow):
         if result.error:
             GLib.idle_add(self.recovery_dialog, result)
 
+    def bind_action(self, name, accelerator, callback):
+        action = Gio.SimpleAction.new(name, None)
+        action.connect("activate", lambda *_: callback())
+        self.add_action(action)
+        self.get_application().set_accels_for_action(f"win.{name}", [accelerator])
+
     def make_desktop(self):
         content = box(spacing=14)
-        content.append(label("PULPIT", "heading"))
         quick = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
                             min_children_per_line=2, max_children_per_line=4,
                             row_spacing=8, column_spacing=8)
-        for title, icon, action in (
-            ("Otwórz plik", "document-open-symbolic", lambda: self.open_chooser(False)),
-            ("Otwórz folder", "folder-open-symbolic", lambda: self.open_chooser(True)),
-            ("Przeglądarka", "web-browser-symbolic", self.open_browser),
-            ("Dodaj skrót", "list-add-symbolic", self.edit_shortcut),
+        for name, title, icon, accelerator, action in (
+            ("open-file", "Otwórz plik", "document-open-symbolic", "<Control>o", lambda: self.open_chooser(False)),
+            ("open-folder", "Otwórz folder", "folder-open-symbolic", "<Control><Shift>o", lambda: self.open_chooser(True)),
+            ("open-browser", "Przeglądarka", "web-browser-symbolic", "<Control>b", self.open_browser),
+            ("new-shortcut", "Dodaj skrót", "list-add-symbolic", "<Control>n", self.edit_shortcut),
         ):
-            quick.append(button(title, action, "quick", icon))
+            self.bind_action(name, accelerator, action)
+            quick.append(quick_button(title, icon, f"win.{name}", accelerator))
         content.append(quick)
         content.append(label("Przypięte skróty", "subheading"))
         content.append(self.make_shortcut_list("desktop"))
@@ -137,7 +148,7 @@ class ZemosWindow(Gtk.ApplicationWindow):
     def make_collection(self, page):
         content = box(spacing=14)
         header = box(False)
-        title = label(SECTIONS[page].upper(), "heading")
+        title = ellipsized(SECTIONS[page].upper(), "heading")
         title.set_hexpand(True)
         header.append(title)
         header.append(button("Dodaj skrót", lambda: self.edit_shortcut(section=page),
@@ -153,7 +164,8 @@ class ZemosWindow(Gtk.ApplicationWindow):
         rows.add_css_class("shortcut-list")
         rows.connect("row-activated", lambda _, row: self.launch(row.shortcut))
         self.shortcut_lists[page] = rows
-        rows.set_placeholder(label("Brak zapisanych skrótów.", "empty", True))
+        empty_text = "Brak przypiętych skrótów." if page == "desktop" else "Brak zapisanych skrótów."
+        rows.set_placeholder(label(empty_text, "empty", True))
         return scroll(rows)
 
     def switch(self, page):
@@ -218,17 +230,21 @@ class ZemosWindow(Gtk.ApplicationWindow):
         menu.set_popover(popover)
         return menu
 
-    def row_content(self, item, problem):
+    def row_content(self, item, problem, app):
         content = box(False, 10)
         content.add_css_class("shortcut")
-        icon = icon_image(ICONS[item.kind])
+        if app and app.get_icon():
+            icon = Gtk.Image.new_from_gicon(app.get_icon())
+        else:
+            icon = icon_image(ICONS[item.kind])
+        icon.set_pixel_size(26)
         icon.add_css_class("shortcut-icon")
         content.append(icon)
         titles = box(spacing=3)
         titles.set_hexpand(True)
         titles.append(ellipsized(item.name, "item-title"))
-        detail = problem or (item.target if item.kind == "link" else KINDS[item.kind])
-        titles.append(ellipsized(detail, "warning" if problem else "muted"))
+        detail = f"Steam · AppID {item.target}" if item.kind == "steam" else item.target
+        titles.append(ellipsized(problem or detail, "warning" if problem else "muted"))
         content.append(titles)
         content.append(self.shortcut_actions(item, problem))
         return content
@@ -259,35 +275,29 @@ class ZemosWindow(Gtk.ApplicationWindow):
 
     def render_shortcuts(self):
         apps = integration.app_catalog() if any(item.kind == "app" for item in self.shortcuts) else {}
-        for rows in self.shortcut_lists.values():
+        selected = {}
+        for page, rows in self.shortcut_lists.items():
+            if row := rows.get_selected_row():
+                selected[page] = row.shortcut.id
             clear(rows)
-        clear(self.archive.saved_list)
         for item in self.shortcuts:
             problem = self.local_issues.get(item)
+            app = None
             if item.kind == "app":
+                app = apps.get(item.target)
                 problem = integration.unavailable(item, apps)
-            if item.section == "archive":
-                content = box(False, 4)
-                action = button(item.name, lambda item=item: self.launch(item))
-                action.get_child().set_ellipsize(Pango.EllipsizeMode.END)
-                action.set_hexpand(True)
-                action.set_tooltip_text(problem or item.name)
-                if problem:
-                    action.add_css_class("warning")
-                content.append(action)
-                content.append(self.shortcut_actions(item, problem))
-                self.archive.saved_list.append(content)
-            else:
-                row = Gtk.ListBoxRow()
-                row.shortcut = item
-                row.set_child(self.row_content(item, problem))
-                self.shortcut_lists[item.section].append(row)
+            pages = [item.section]
             if item.pinned:
+                pages.append("desktop")
+            for page in pages:
                 row = Gtk.ListBoxRow()
                 row.shortcut = item
-                row.set_child(self.row_content(item, problem))
-                self.shortcut_lists["desktop"].append(row)
-        self.archive.saved.set_visible(self.archive.saved_list.get_first_child() is not None)
+                row.set_child(self.row_content(item, problem, app))
+                rows = self.shortcut_lists[page]
+                rows.append(row)
+                if selected.get(page) == item.id:
+                    rows.select_row(row)
+        self.archive.saved.set_visible(self.shortcut_lists["archive"].get_row_at_index(0) is not None)
 
     def commit(self, shortcuts, message):
         try:
@@ -306,9 +316,13 @@ class ZemosWindow(Gtk.ApplicationWindow):
         else:
             order = max((previous.order for previous in self.shortcuts), default=-1) + 1
             entries = [*self.shortcuts, replace(item, order=order)]
-        if self.commit(entries, f"Zapisano skrót „{item.name}”."):
-            return True
-        raise ValueError(self.status.get_text())
+        if not self.commit(entries, f"Zapisano skrót „{item.name}”."):
+            raise ValueError(self.status.get_text())
+        if item.section == "archive":
+            self.archive.saved.set_expanded(True)
+        if self.page != item.section and not (self.page == "desktop" and item.pinned):
+            self.switch(item.section)
+        return True
 
     def edit_shortcut(self, existing=None, section=None, target=None, kind=None):
         self.tasks.cancel("launch")
@@ -399,6 +413,7 @@ class ZemosWindow(Gtk.ApplicationWindow):
             return False
 
     def open_browser(self):
+        self.tasks.cancel("launch")
         if app := integration.default_browser():
             self.run_app(app)
         else:

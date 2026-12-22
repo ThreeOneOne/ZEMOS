@@ -78,8 +78,8 @@ class ArchiveView(Gtk.Box):
         self.folder_actions.append(button("Przypnij", lambda: self.window.pin_path(self.directory, "folder")))
         self.directory_panel.append(self.folder_actions)
         self.saved = Gtk.Expander(label="Zapisane skróty")
-        self.saved_list = box(spacing=5)
-        saved_scroll = scroll(self.saved_list)
+        saved_scroll = window.make_shortcut_list("archive")
+        saved_scroll.set_vexpand(False)
         saved_scroll.set_min_content_height(100)
         saved_scroll.set_max_content_height(160)
         saved_scroll.set_propagate_natural_height(True)
@@ -89,7 +89,7 @@ class ArchiveView(Gtk.Box):
         self.list_status.set_max_width_chars(32)
         self.directory_panel.append(self.list_status)
         self.rows = DirectoryView(self.activate_entry)
-        directory_scroll = scroll(self.rows)
+        directory_scroll = scroll(self.rows.widget)
         directory_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.directory_panel.append(directory_scroll)
 
@@ -155,10 +155,11 @@ class ArchiveView(Gtk.Box):
         self.folder_actions.set_sensitive(True)
         self.list_status.set_text(f"Pozycje w folderze · {len(entries)}" if entries else "Folder jest pusty.")
         self.rows.populate(entries)
+        focus = self.rows.widget.get_mapped() and not self.showing_preview
         if self.return_path:
-            self.rows.select_path(self.return_path, focus=self.rows.get_mapped() and not self.showing_preview)
-        elif self.rows.get_mapped() and not self.showing_preview:
-            self.rows.grab_focus()
+            self.rows.select_path(self.return_path, focus=focus)
+        elif focus:
+            self.rows.widget.grab_focus()
 
     def go_up(self):
         if self.directory.parent != self.directory:
@@ -217,7 +218,6 @@ class ArchiveView(Gtk.Box):
         self.reset_preview()
         self.selected = path
         self.return_path = path
-        self.rows.select_path(path)
         self.update_layout()
         self.preview_title.set_text(path.name)
         self.preview_title.set_tooltip_text(str(path))

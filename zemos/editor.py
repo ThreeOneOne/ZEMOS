@@ -18,6 +18,7 @@ class AppPicker(Gtk.Box):
         self.search = Gtk.SearchEntry(placeholder_text="Szukaj w menu systemu…")
         self.search.connect("changed", lambda *_: self.populate())
         self.search.connect("activate", self.select_first)
+        self.search.connect("stop-search", lambda entry: entry.get_root().close())
         self.append(self.search)
         self.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.rows.set_placeholder(label(

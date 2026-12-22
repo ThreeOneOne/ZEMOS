@@ -45,7 +45,17 @@ sudo pacman -S --needed python python-gobject gtk4 gdk-pixbuf2 librsvg adwaita-i
 - **Łączność** zawiera przeglądarkę oraz zapisane strony i programy komunikacyjne. Aby dodać Discorda, wybierz **Dodaj skrót → Aplikacja**, wyszukaj go i zapisz w sekcji **Łączność**.
 - **Programy i gry** obsługują aplikacje z menu systemu oraz gry Steam. Wybierz **Gra Steam** i wpisz cyfry z fragmentu adresu `/app/12345/`. Komunikat „Przekazano do Steam” oznacza przekazanie żądania. Steam obsługuje logowanie, instalację i start gry.
 
-Strzałki zmieniają zaznaczenie na liście, Enter otwiera wybrany element, a Esc zamyka podgląd lub formularz. W wąskim oknie przycisk **Wróć** przywraca listę z zaznaczonym plikiem.
+### Klawiatura
+
+| Klawisze | Działanie |
+| --- | --- |
+| Alt+1 do Alt+4 | Przełączanie między Pulpitem, Archiwum, Łącznością i Programami |
+| Ctrl+O / Ctrl+Shift+O | Wybór pliku lub folderu |
+| Ctrl+B / Ctrl+N | Przeglądarka lub nowy skrót |
+| Strzałki / Enter | Zmiana zaznaczenia i otwarcie wybranej pozycji |
+| Esc | Zamknięcie podglądu albo formularza, a na liście plików przejście do folderu nadrzędnego |
+
+W wąskim oknie przycisk **Wróć** przywraca listę z zaznaczonym plikiem.
 
 ### Programy systemowe i Flatpak
 

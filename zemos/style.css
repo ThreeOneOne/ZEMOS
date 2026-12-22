@@ -11,7 +11,18 @@ window.pda, window.dialog-shell {
 }
 .shell-header { padding: 8px 9px 16px; }
 .wordmark { font-size: 24px; font-weight: 900; letter-spacing: 3px; color: #e6e9d8; }
-.clock { color: #d7ce9e; font-family: monospace; font-size: 23px; font-weight: bold; }
+.clock {
+  color: #ebc880;
+  background-color: #191f1b;
+  border: 1px solid #495348;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 4px #0f1411;
+  font-family: monospace;
+  font-size: 23px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  padding: 5px 13px;
+}
 .screen {
   border: 2px solid #101710;
   border-radius: 8px;
@@ -55,7 +66,8 @@ flowboxchild { padding: 0; }
 list, listview { background-color: #293328; }
 row { color: #e7e8d1; border-radius: 3px; padding: 5px; }
 row:hover { background-color: #404b33; }
-row:selected { background-color: #65562f; color: #fff3cc; }
+row:selected { background-color: #594b29; color: #fff3cc; box-shadow: inset 3px 0 #e7bd72; }
+row:selected .muted { color: #eee3be; }
 .shortcut { padding: 6px 6px; border-bottom: 1px solid #424e37; }
 .shortcut-icon { color: #d2c382; -gtk-icon-size: 26px; }
 .item-title { color: #e5e8d1; font-weight: 700; }
@@ -86,9 +98,27 @@ button.active, button.accent {
 button.active:hover, button.accent:hover { background-color: #d0b570; }
 button:disabled { opacity: 0.45; }
 button.quick {
-  background-image: linear-gradient(to bottom, #45523a, #34402d);
-  min-height: 40px;
+  background-image: linear-gradient(to bottom, #445039, #35412e);
+  border-color: #72815f;
+  box-shadow: inset 0 1px #5c6a4d, 0 2px #20281d;
+  min-height: 56px;
+  padding: 9px;
   font-weight: 600;
+}
+button.quick:hover {
+  background-image: linear-gradient(to bottom, #556044, #455036);
+  border-color: #d6bb79;
+}
+button.quick:active {
+  background-image: none;
+  background-color: #584c2c;
+  box-shadow: inset 0 2px 3px #302b1d;
+}
+.key-hint {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 400;
+  color: #dbd3ad;
 }
 .item-menu { margin-left: 4px; }
 .menu-actions { padding: 6px; }

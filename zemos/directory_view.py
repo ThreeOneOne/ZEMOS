@@ -6,9 +6,8 @@ from .archive import preview_kind
 from .widgets import box, ellipsized
 
 
-class DirectoryView(Gtk.ListView):
+class DirectoryView:
     def __init__(self, open_entry):
-        super().__init__(single_click_activate=True)
         self.entries = []
         self.names = Gtk.StringList.new([])
         self.selection = Gtk.SingleSelection.new(self.names)
@@ -17,9 +16,8 @@ class DirectoryView(Gtk.ListView):
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", self.setup_row)
         factory.connect("bind", self.bind_row)
-        self.set_factory(factory)
-        self.set_model(self.selection)
-        self.connect("activate", lambda _, index: open_entry(self.entries[index]))
+        self.widget = Gtk.ListView(model=self.selection, factory=factory, single_click_activate=True)
+        self.widget.connect("activate", lambda _, index: open_entry(self.entries[index]))
 
     @staticmethod
     def setup_row(_, item):
@@ -55,10 +53,10 @@ class DirectoryView(Gtk.ListView):
                 continue
             self.selection.set_selected(position)
             if focus:
-                self.grab_focus()
+                self.widget.grab_focus()
                 if Gtk.get_minor_version() >= 12:
-                    self.scroll_to(position, Gtk.ListScrollFlags.FOCUS, None)
+                    self.widget.scroll_to(position, Gtk.ListScrollFlags.FOCUS, None)
                 else:
-                    self.activate_action("list.scroll-to-item", GLib.Variant("u", position))
+                    self.widget.activate_action("list.scroll-to-item", GLib.Variant("u", position))
             return True
         return False

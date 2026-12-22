@@ -11,6 +11,7 @@ Przygotuj folder **Wyprawa Łódź** z plikami `opis.txt` w UTF-8, `mapa.jpg` i 
 | Etap | Czynność i oczekiwany wynik | Wynik |
 | --- | --- | --- |
 | Instalacja | Uruchom ZEMOS z menu. Pojawia się jedno okno z ikoną, zegarem, czterema zakładkami i czterema akcjami pulpitu. | |
+| Klawiatura | Użyj Alt+1 do Alt+4 oraz Ctrl+O, Ctrl+Shift+O, Ctrl+B i Ctrl+N. Sprawdź Esc w formularzu i na liście wyników wyszukiwania. | |
 | Archiwum | Otwórz folder, przeczytaj notatkę, skopiuj fragment i wybierz mapę. Sprawdź JPEG, PNG, zmianę skali, 100% i dopasowanie po zmianie rozmiaru okna. | |
 | Nawigacja | Przejdź do folderu nadrzędnego. Wejdź ponownie strzałkami i Enter. W wąskim oknie użyj „Wróć” oraz Esc. Zaznaczenie ma wrócić na plik otwarty również ze skrótu. | |
 | Pulpit | Przypnij folder, odepnij go i przypnij ponownie z Archiwum. Sprawdź zmianę nazwy, sekcji i celu. Odpięcie zachowuje wpis w sekcji. | |
