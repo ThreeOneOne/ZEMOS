@@ -1,0 +1,70 @@
+PDA na Linuksa — plan pierwszej wersji
+Cel — z jednego okna w klimacie polowego PDA ze S.T.A.L.K.E.R.-a użytkownik przeczyta notatkę, obejrzy zdjęcie, przejrzy folder i uruchomi wybrany program, stronę lub grę ze Steama.
+
+Główna decyzja projektowa — każdy skrót ma nazwę, typ i cel. Discord i dowolny kolejny program korzystają z tego samego mechanizmu. Dodanie aplikacji widocznej w menu systemu ma być możliwe z poziomu PDA, bez zmiany kodu.
+1. Jak wygląda korzystanie z PDA
+Po uruchomieniu użytkownik widzi Pulpit z przypiętymi skrótami. Przy pierwszym starcie dostaje przyciski Otwórz plik, Otwórz folder, Przeglądarka i Dodaj skrót. Nie musi konfigurować programu, żeby przeczytać pierwszy dokument.
+Zakładka	Co użytkownik zobaczy i zrobi
+Pulpit	Przypięte skróty. Jedno kliknięcie otwiera cel. Z menu skrótu można zmienić nazwę, poprawić cel lub odpiąć skrót.
+Archiwum	Ścieżka bieżącego folderu, lista plików po lewej i podgląd po prawej. Przycisk „Poziom wyżej” pozwala wrócić do katalogu nadrzędnego.
+Łączność	Przeglądarka, Discord po skonfigurowaniu i zapisane strony. Przy linku widać adres docelowy.
+Programy i gry	Lista zapisanych aplikacji i gier. Użytkownik może dodać nową pozycję lub przypiąć istniejącą do pulpitu.
+Przykładowa sesja. Użytkownik otwiera folder „Wyprawa”, czyta opis.txt i wybiera obok mapa.jpg. Powiększa mapę, przypina folder do pulpitu i uruchamia Discorda. Po powrocie do PDA nadal widzi mapę w tym samym folderze.
+Wygląd i sterowanie
+- Grafitowa obudowa, oliwkowe tło ekranu, jasny tekst i bursztynowe zaznaczenie. U góry zegar i nazwa aktywnej sekcji, u dołu komunikaty o wykonanych akcjach.
+- Własne ikony i tekstury z delikatnymi śladami zużycia na obudowie. Zdjęcia zachowują oryginalne kolory. Tło pod tekstem pozostaje jednolite.
+- Obsługa myszą i klawiaturą. Strzałki zmieniają zaznaczenie na liście, Enter otwiera cel, Esc zamyka podgląd lub formularz. W wąskim oknie podgląd zastępuje listę, a „Wróć” przywraca zaznaczenie.
+- Dźwięki przycisków, animacja startu i efekt starego wyświetlacza mogą dojść później jako opcje.
+2. Co dokładnie otwiera pierwsza wersja
+Cel	Zachowanie po wybraniu
+Tekst	Podgląd TXT, LOG i MD jako zwykłego tekstu UTF-8. Przewijanie, zawijanie wierszy i kopiowanie. Edycja w zewnętrznym programie przez „Otwórz w systemie”.
+Folder	Przejście do zawartości w Archiwum. Osobny przycisk otwiera ten sam katalog w systemowym menedżerze plików.
+Zdjęcie	Podgląd JPG, JPEG i PNG w PDA. Dopasowanie do okna, powiększanie oraz powrót do skali 100%.
+Przeglądarka	Osobny przycisk uruchamia domyślną przeglądarkę bez narzuconego adresu. Jeżeli system nie wskazuje takiego programu, użytkownik wybiera przeglądarkę z listy aplikacji.
+Link	Sprawdzony adres HTTP lub HTTPS trafia do domyślnej przeglądarki.
+Discord i inne programy	Użytkownik wybiera zainstalowaną aplikację z listy. PDA zapisuje jej identyfikator systemowy i uruchamia ją przez system.
+Gra Steam	Użytkownik wpisuje nazwę i numeryczne AppID ze strony gry, np. z fragmentu adresu /app/12345/ przepisuje 12345. PDA przekazuje do Steama żądanie steam://rungameid/12345. Numer jest przykładowy.
+PDA działa jako zwykła aplikacja okienkowa na pulpicie Linuksa. Uruchomione programy działają we własnych oknach. Steam odpowiada za logowanie, instalację i start gry. Po przekazaniu żądania PDA wyświetla „Przekazano do Steam”. Potwierdzenie faktycznego startu gry wymagałoby dodatkowej integracji.
+3. Dodawanie skrótów bez programowania
+1. Użytkownik klika Dodaj skrót i wybiera typ — aplikacja, gra Steam, link, plik lub folder.
+2. Formularz dopasowuje się do typu. Dla aplikacji pokazuje wyszukiwarkę programów z menu systemu, dla gry pole AppID, dla linku pole adresu, a dla pliku lub folderu okno wyboru.
+3. Użytkownik zatwierdza nazwę, wybiera sekcję i zaznacza opcję Przypnij do pulpitu.
+4. PDA sprawdza cel, zapisuje skrót i od razu pokazuje go w wybranym miejscu. Zapisanie skrótu nie uruchamia celu.
+Przykład rozbudowy. Aby dodać OBS Studio, użytkownik wybiera „Dodaj skrót → Aplikacja”, wyszukuje OBS Studio i zapisuje wybór. PDA używa tej samej obsługi co dla Discorda. Jeżeli programu brakuje na liście, pierwsza wersja wyjaśnia, że potrzebny jest wpis w menu systemu. Ręczny wybór przenośnego programu można dodać w kolejnym wydaniu.
+
+Odpięcie usuwa pozycję tylko z pulpitu. Usunięcie skrótu kasuje jego wpis w PDA. Oryginalny plik, folder lub program pozostaje na dysku.
+4. Proponowana budowa aplikacji
+Na początek proponuję Python 3 i GTK 4 przez PyGObject. GTK odpowiada za okno i widoki, arkusz stylów GTK CSS za wygląd, a GIO za integrację z pulpitem Linuksa. Pierwszą wersję warto uruchamiać bezpośrednio w systemie użytkownika i przetestować na dystrybucji kolegi.
+Część	Odpowiedzialność
+Widoki PDA	Wyświetlają listy, podglądy i formularze. Po kliknięciu przekazują identyfikator wybranego skrótu.
+Katalog skrótów	Przechowuje nazwę, typ, cel, sekcję, kolejność i stan przypięcia. Ten sam wpis może być widoczny na pulpicie i w swojej sekcji.
+Obsługa akcji	Dobiera sposób otwarcia na podstawie typu skrótu. Każdy typ określa wymagane pola, sposób sprawdzenia celu i działanie po kliknięciu.
+Archiwum	Czyta katalogi, ładuje tekst i obrazy. Długie operacje wykonuje w tle, a po zmianie pliku pomija spóźnione wyniki.
+Integracja z Linuksem	Pobiera widoczne wpisy aplikacji przez GIO, uruchamia wybrany program i przekazuje adresy do systemowych aplikacji domyślnych.
+Ustawienia	Zapisuje dane lokalnie w pliku JSON z numerem wersji formatu. Przy zapisie zachowuje ostatnią poprawną kopię.
+Zasada rozbudowy. Kolejny program to nowy wpis w katalogu. Nowy rodzaj działania, np. odtwarzanie audio wewnątrz PDA, wymaga dodania obsługi tego typu i odpowiedniego widoku. Pulpit nadal wyświetla skróty według tych samych zasad.
+Zachowanie w razie problemów
+- Przeniesiony plik lub usunięty program — oznaczyć skrót jako niedostępny i zaproponować „Wskaż ponownie”. Pozostałe skróty działają dalej.
+- Brak uprawnień, uszkodzony obraz lub nieobsługiwane kodowanie — wyświetlić konkretny komunikat w panelu podglądu i zachować możliwość powrotu do listy.
+- Duży plik — ograniczyć wstępny podgląd tekstu, wyraźnie oznaczyć fragment i pozwolić otworzyć całość w systemie. Dla obrazów najpierw ładować wersję dopasowaną do okna.
+- Brak obsługi protokołu Steam — wyjaśnić problem i umożliwić skopiowanie AppID. Zachować skrót do ponownej próby.
+- Uszkodzona konfiguracja — zachować wadliwy plik, zaproponować przywrócenie kopii i umożliwić uruchomienie z pustym pulpitem.
+- Nieprawidłowy cel — odrzucić wadliwy URL lub AppID. Adres Steam tworzyć wyłącznie z cyfr. Nie wykonywać treści skrótów jako poleceń powłoki ani nie uruchamiać plików wykonywalnych przez podgląd.
+5. Kolejność prac i kryteria odbioru
+Etap	Wynik, który można sprawdzić
+1. Sprawdzenie integracji	Na komputerze kolegi da się wybrać aplikację z menu, uruchomić przeglądarkę, otworzyć adres i przekazać Steamowi żądanie startu wybranej gry. Sprawdzić sposób instalacji Discorda i Steama, w tym Flatpak, jeśli jest używany.
+2. Szkielet PDA	Działają cztery zakładki, cofanie i obsługa klawiaturą. Po zmianie rozmiaru okna wszystkie przyciski pozostają dostępne.
+3. Archiwum	Można wejść do folderu ze spacjami i polskimi znakami w nazwie, odczytać TXT, powiększyć JPG, otworzyć katalog w systemie i wrócić do listy.
+4. Skróty	Z formularza można dodać Discorda, drugi program, grę, link i lokalny plik. Po restarcie przypięcia i zmiany nazw pozostają zapisane.
+5. Testy i wydanie	Sprawdzić brak Steama, usunięty plik, błędny adres, nieczytelny katalog i uszkodzony JSON. Przygotować instrukcję instalacji dla przetestowanej dystrybucji oraz wpis PDA w menu aplikacji.
+Test końcowy — osoba korzystająca z PDA pierwszy raz samodzielnie dodaje kolejny program, otwiera zdjęcie i notatkę, uruchamia grę, zamyka PDA i po ponownym uruchomieniu znajduje wszystkie swoje skróty. Całość odbywa się bez edytowania konfiguracji i bez terminala.
+6. Pomysły na później
+- Automatyczne wykrywanie zainstalowanych gier Steam i import wybranych pozycji.
+- Obsługa aplikacji przenośnych, w tym AppImage, oraz własnych ikon.
+- Edytor notatek z wyszukiwaniem, miniatury zdjęć i historia ostatnio otwieranych plików.
+- Profile skrótów, np. „Granie” i „Praca”, oraz dodatkowe motywy PDA.
+Dokumentacja dla osoby wdrażającej
+- PyGObject i GTK 4 — interfejs w Pythonie.
+- Gio.AppInfo — lista zainstalowanych aplikacji, filtrowanie i uruchamianie.
+- GIO i aplikacje domyślne — przekazywanie adresu do zarejestrowanego programu.
+- Przykład skrótu gry w repozytorium Steam for Linux — format adresu do sprawdzenia na docelowym komputerze.

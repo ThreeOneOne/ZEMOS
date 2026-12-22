@@ -1,6 +1,7 @@
 """Shared shortcut representation and validation."""
 
 from dataclasses import asdict, dataclass, replace
+from ipaddress import ip_address
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -47,8 +48,18 @@ def validate_url(value: str) -> str:
             raise ValueError()
         if parsed.username is not None or parsed.password is not None:
             raise ValueError()
-        parsed.port
-        parsed.hostname.encode("idna")
+        if parsed.port is not None and not 1 <= parsed.port <= 65535:
+            raise ValueError()
+        host = parsed.hostname.rstrip(".")
+        try:
+            ip_address(host)
+        except ValueError:
+            if ":" in host or re.fullmatch(r"[0-9.]+", host):
+                raise
+            labels = host.encode("idna").decode("ascii").split(".")
+            if not all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", part)
+                       for part in labels):
+                raise ValueError()
     except (ValueError, UnicodeError) as error:
         raise ValidationError("Wpisz poprawny adres HTTP lub HTTPS.") from error
     return value
@@ -108,6 +119,8 @@ class Shortcut:
 
     @classmethod
     def from_dict(cls, data):
+        if not isinstance(data, dict) or not isinstance(data.get("id"), str) or not data["id"]:
+            raise ValidationError("Nieprawidłowy identyfikator skrótu.")
         return cls.create(data["name"], data["kind"], data["target"],
                           data["section"], data["pinned"], data["order"], data["id"])
 

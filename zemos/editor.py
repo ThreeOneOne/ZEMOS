@@ -1,5 +1,7 @@
 """Shortcut editor and application picker."""
 
+from pathlib import Path
+
 from gi.repository import Gtk
 
 from . import integration
@@ -77,6 +79,8 @@ class ShortcutEditor:
         self.name = Gtk.Entry(placeholder_text="np. Discord lub Wyprawa")
         if existing:
             self.name.set_text(existing.name)
+        elif target:
+            self.name.set_text(Path(target).name or str(target))
         self.content.append(self.name)
         self.content.append(label("Typ celu"))
         self.kind = Gtk.DropDown.new_from_strings(list(KINDS.values()))

@@ -12,7 +12,7 @@ try:
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     gi.require_version("GdkPixbuf", "2.0")
-    from gi.repository import GdkPixbuf, GLib, Gtk
+    from gi.repository import GdkPixbuf, Gio, GLib, Gtk
 except (ImportError, ValueError):
     raise unittest.SkipTest("GTK 4/PyGObject are not installed.")
 
@@ -49,6 +49,17 @@ class GtkIntegrationTest(unittest.TestCase):
         (entries / "zemos-test.desktop").write_text(
             "[Desktop Entry]\nType=Application\nName=ZEMOS Test Application\n"
             f"Exec=/usr/bin/touch {cls.marker}\nTerminal=false\n", encoding="utf-8")
+        for kind, mime in (("browser", "https"), ("steam", "steam")):
+            receiver = cls.root / f"{kind}.py"
+            destination = cls.root / f"{kind}.txt"
+            receiver.write_text(
+                "import sys\nfrom pathlib import Path\n"
+                f"Path({str(destination)!r}).write_text(sys.argv[1] if len(sys.argv) > 1 else 'NO_URL')\n",
+                encoding="utf-8")
+            (entries / f"zemos-{kind}.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName=ZEMOS {kind} fixture\n"
+                f"Exec=/usr/bin/python3 {receiver} %u\nMimeType=x-scheme-handler/{mime};\nTerminal=false\n",
+                encoding="utf-8")
         cls.app = ZemosApplication()
         cls.app.register(None)
 
@@ -105,7 +116,29 @@ class GtkIntegrationTest(unittest.TestCase):
         self.assertEqual(archive.selected, image)
         self.assertTrue(archive.close_preview())
         self.assertIsNone(archive.selected)
+        browser = integration.find_app("zemos-browser.desktop")
+        self.assertIsNotNone(browser)
+        self.assertTrue(browser.set_as_default_for_type("x-scheme-handler/https"))
+        window.open_browser()
+        browser_marker = self.root / "browser.txt"
+        self.assertTrue(pump_until(browser_marker.exists))
+        self.assertEqual(browser_marker.read_text(), "NO_URL")
+        browser_marker.unlink()
+        link = Shortcut.create("Strona", "link", "https://example.org/zemos", "comms")
+        self.assertTrue(window.save_shortcut(link))
+        window.launch(window.shortcuts[-1])
+        self.assertTrue(pump_until(browser_marker.exists))
+        self.assertEqual(browser_marker.read_text(), link.target)
         steam = Shortcut.create("Gra", "steam", "12345", "programs")
+        self.assertTrue(window.save_shortcut(steam))
+        handler = integration.find_app("zemos-steam.desktop")
+        self.assertIsNotNone(handler)
+        self.assertTrue(handler.set_as_default_for_type("x-scheme-handler/steam"))
+        window.launch(window.shortcuts[-1])
+        steam_marker = self.root / "steam.txt"
+        self.assertTrue(pump_until(steam_marker.exists))
+        self.assertEqual(steam_marker.read_text(), "steam://rungameid/12345")
+        self.assertEqual(window.status.get_text(), "Przekazano do Steam.")
         with patch.object(integration.Gio.AppInfo, "get_default_for_uri_scheme", return_value=None):
             with self.assertRaises(integration.LaunchError):
                 integration.launch_steam(steam.target)

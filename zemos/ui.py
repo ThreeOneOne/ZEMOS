@@ -11,7 +11,7 @@ from .archive_view import ArchiveView
 from .editor import ShortcutEditor, choose_browser
 from .model import ICONS, KINDS, SECTIONS
 from .settings import Settings
-from .widgets import box, button, choose_path, clear, clipboard, ellipsized, escape_controller, label, scroll
+from .widgets import ASSETS, box, button, choose_path, clear, clipboard, ellipsized, escape_controller, icon_image, label, scroll
 
 PAGES = {
     "desktop": ("Pulpit", "user-desktop-symbolic"),
@@ -55,7 +55,8 @@ class ZemosWindow(Gtk.ApplicationWindow):
 
         header = box(False, 10)
         header.add_css_class("shell-header")
-        mark = label("Z", "brand-mark")
+        mark = Gtk.Image.new_from_file(str(ASSETS / "zemos.svg"))
+        mark.set_pixel_size(52)
         header.append(mark)
         identity = box(spacing=1)
         identity.set_hexpand(True)
@@ -96,7 +97,6 @@ class ZemosWindow(Gtk.ApplicationWindow):
         self.status.set_max_width_chars(92)
         shell.append(self.status)
         self.switch("desktop")
-        self.refresh_shortcuts()
         self.update_clock()
         self.clock_timer = GLib.timeout_add_seconds(1, self.update_clock)
         escape_controller(self, self.go_back)
@@ -153,6 +153,7 @@ class ZemosWindow(Gtk.ApplicationWindow):
                 tab.add_css_class("active")
             else:
                 tab.remove_css_class("active")
+        self.refresh_shortcuts()
 
     def update_clock(self):
         self.clock.set_text(datetime.now().strftime("%H:%M"))
@@ -205,7 +206,7 @@ class ZemosWindow(Gtk.ApplicationWindow):
     def row_content(self, item, problem):
         content = box(False, 10)
         content.add_css_class("shortcut")
-        icon = Gtk.Image.new_from_icon_name(ICONS[item.kind])
+        icon = icon_image(ICONS[item.kind])
         icon.add_css_class("shortcut-icon")
         content.append(icon)
         titles = box(spacing=3)

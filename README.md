@@ -52,4 +52,4 @@ sudo apt install xvfb xauth dbus-x11
 xvfb-run -a dbus-run-session -- /usr/bin/python3 -m unittest discover -s tests -p 'test_gtk.py' -v
 ```
 
-Stan prac oraz instrukcja kontynuacji są w [HANDOFF.md](HANDOFF.md).
+Stan prac oraz instrukcja kontynuacji są w [HANDOFF.md](HANDOFF.md). Pierwotne założenia i kryteria odbioru zebrano w [PLAN.txt](PLAN.txt).

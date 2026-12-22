@@ -6,18 +6,10 @@ window.pda, window.dialog-shell {
 }
 .shell {
   padding: 14px;
-  background-image: linear-gradient(135deg, #343a36, #202622 45%, #303631);
+  background-image: url("assets/shell-texture.svg"), linear-gradient(135deg, #343a36, #202622 45%, #303631);
+  background-repeat: repeat, no-repeat;
 }
 .shell-header { padding: 8px 9px 16px; }
-.brand-mark {
-  background-color: #c9ab62;
-  color: #292e28;
-  border: 1px solid #e4c37b;
-  border-radius: 6px;
-  padding: 7px 12px;
-  font-size: 26px;
-  font-weight: 900;
-}
 .wordmark { font-size: 24px; font-weight: 900; letter-spacing: 3px; color: #e6e9d8; }
 .clock { color: #d7ce9e; font-family: monospace; font-size: 23px; font-weight: bold; }
 .screen {

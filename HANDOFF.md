@@ -4,6 +4,8 @@
 
 Pierwsze wydanie to linuksowy PDA o własnym polowym interfejsie. Z jednego okna użytkownik otwiera pliki tekstowe i obrazy, nawiguje po folderach, zapisuje i uruchamia dowolne aplikacje z menu systemu, strony WWW oraz gry Steam.
 
+Pełny plan pierwszej wersji znajduje się w [PLAN.txt](PLAN.txt).
+
 ## Architektura
 
 | Plik | Odpowiedzialność |
@@ -16,7 +18,7 @@ Pierwsze wydanie to linuksowy PDA o własnym polowym interfejsie. Z jednego okna
 | `zemos/archive.py` | Odczyt folderów i ograniczonych podglądów tekstu |
 | `zemos/archive_view.py` | Responsywny podgląd, wątki robocze, powiększanie obrazów |
 | `zemos/integration.py` | Integracja z GIO i systemem aplikacji domyślnych |
-| `zemos/style.css` | Wygląd PDA |
+| `zemos/style.css`, `zemos/assets/` | Wygląd PDA i autorskie ikony |
 | `zemos/widgets.py` | Wspólne elementy GTK |
 | `install.py` | Instalacja użytkownika i wpis menu aplikacji |
 
@@ -40,7 +42,7 @@ Każdy skrót zapisuje identyfikator, nazwę, rodzaj, cel, sekcję, przypięcie 
 - [ ] Usunięty plik i aplikacja, błędny adres/numer, nieczytelny katalog, uszkodzony obraz i kodowanie tekstu oraz odzyskiwanie JSON.
 - [ ] Sekwencja użytkownika: otwórz folder, przeczytaj notatkę, obejrzyj mapę, dodaj program i grę, zamknij PDA i uruchom ponownie.
 
-Pierwszy kod powstał w środowisku Windows bez WSL. Rzeczywista sesja Discord/Steam, zachowanie Flatpak i test na komputerze docelowym wymagają odbioru na Linuksie.
+Pierwszy kod powstał w środowisku Windows bez WSL. Siedem testów rdzenia przechodzi lokalnie. Workflow GitHub Actions zawiera testy interfejsu GTK, GIO i instalatora na Ubuntu 24.04. Wynik workflow trzeba sprawdzić w zakładce Actions repozytorium. Rzeczywista sesja Discord/Steam, zachowanie Flatpak i test na komputerze docelowym wymagają odbioru na Linuksie.
 
 ## Po pierwszym wydaniu
 

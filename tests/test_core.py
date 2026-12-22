@@ -11,9 +11,12 @@ from zemos.settings import Settings
 class ShortcutTests(unittest.TestCase):
     def test_url_and_steam_validation(self):
         self.assertEqual(validate_url("https://example.org/a?b=1"), "https://example.org/a?b=1")
+        self.assertEqual(validate_url("http://[::1]:8080"), "http://[::1]:8080")
+        self.assertEqual(validate_url("https://zażółć.pl"), "https://zażółć.pl")
         for value in ("https://", "ftp://example.org", "file:///tmp/test", "https://a b",
                       "https://user:pass@example.org", "https://example.org:bad",
-                      "https://example.org\\other"):
+                      "https://example.org\\other", "https://%zz", "https://a..b",
+                      "https://999.999.999.999"):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 validate_url(value)
         self.assertEqual(steam_uri("0012345"), "steam://rungameid/12345")

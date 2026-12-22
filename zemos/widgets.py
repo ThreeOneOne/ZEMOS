@@ -4,6 +4,22 @@ from pathlib import Path
 
 from gi.repository import Gdk, Gio, Gtk, Pango
 
+ASSETS = Path(__file__).with_name("assets")
+CUSTOM_ICONS = {
+    "user-desktop-symbolic": "desktop.svg",
+    "folder-symbolic": "archive.svg",
+    "network-wireless-symbolic": "comms.svg",
+    "applications-games-symbolic": "programs.svg",
+}
+
+
+def icon_image(name):
+    if name in CUSTOM_ICONS:
+        image = Gtk.Image.new_from_file(str(ASSETS / CUSTOM_ICONS[name]))
+        image.set_pixel_size(24)
+        return image
+    return Gtk.Image.new_from_icon_name(name)
+
 
 def box(vertical=True, spacing=10):
     return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
@@ -28,7 +44,7 @@ def button(text, callback, css=None, icon=None):
     widget = Gtk.Button()
     if icon:
         content = box(False, 7)
-        content.append(Gtk.Image.new_from_icon_name(icon))
+        content.append(icon_image(icon))
         content.append(label(text))
         widget.set_child(content)
     else:
@@ -56,7 +72,7 @@ def scroll(child):
 
 
 def clipboard(widget, text):
-    widget.get_clipboard().set(text)
+    widget.get_clipboard().set_text(text)
 
 
 def choose_path(parent, directory, callback, initial=None):
@@ -82,6 +98,7 @@ def choose_path(parent, directory, callback, initial=None):
 
 def escape_controller(widget, callback):
     controller = Gtk.EventControllerKey()
+    controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
     controller.connect("key-pressed", lambda _, key, *args: bool(callback()) if key == Gdk.KEY_Escape else False)
     widget.add_controller(controller)
 
