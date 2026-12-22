@@ -1,55 +1,75 @@
 # ZEMOS
 
-Polowy PDA dla Linuksa. ZEMOS łączy lokalne archiwum, podgląd tekstu i zdjęć oraz własny katalog skrótów do stron, programów i gier.
+Polowy PDA dla Linuksa z polskim interfejsem. Główną platformą jest **Arch Linux**. Z jednego okna możesz przeczytać notatkę, obejrzeć mapę, przypiąć folder albo uruchomić program, stronę i grę ze Steama.
 
-## Pierwsza wersja
+## Instalacja na Arch Linux
 
-- **Pulpit** — przypięte skróty oraz szybki dostęp do plików, folderów i przeglądarki.
-- **Archiwum** — nawigacja po folderach, podgląd TXT, LOG, MD, JPG, JPEG i PNG, dopasowanie i powiększanie zdjęć.
-- **Łączność** — przeglądarka, zapisane strony i aplikacje komunikacyjne.
-- **Programy i gry** — uruchamianie aplikacji z menu systemu oraz gier przez Steam AppID.
-- **Konfiguracja** — lokalny JSON, wersja formatu, kopia ostatniego poprawnego zapisu i odzyskiwanie uszkodzonych ustawień.
+### Z kodu źródłowego
 
-ZEMOS używa Python 3.10+, PyGObject, GTK 4.8+ i GIO. Steam, Discord oraz inne programy instalujesz osobno, zgodnie ze swoją dystrybucją.
-
-## Uruchomienie na Ubuntu 24.04 / Debianie 12
+Na aktualnym systemie zainstaluj narzędzia do budowania pakietów. Sklonuj repozytorium lub rozpakuj ZIP z GitHuba i przejdź do katalogu z plikiem `PKGBUILD`.
 
 ```bash
-sudo apt install git python3 python3-gi gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0
+sudo pacman -S --needed base-devel git
 git clone https://github.com/ThreeOneOne/ZEMOS.git
 cd ZEMOS
-/usr/bin/python3 -m zemos
+makepkg -si
 ```
 
-W Fedorze odpowiednie pakiety to `python3-gobject`, `gtk4` i `gdk-pixbuf2`. W Arch Linux są to `python-gobject`, `gtk4` i `gdk-pixbuf2`.
+Uruchom `makepkg` ze swojego konta. Program pobierze zależności przez pacmana, zbuduje lokalny pakiet i poprosi o potwierdzenie instalacji. W menu aplikacji wyszukaj **ZEMOS**. Możesz też uruchomić go poleceniem `zemos`.
 
-### Instalacja w menu aplikacji
+Po pobraniu kolejnych zmian w tym samym katalogu użyj `makepkg -Cfsi`, żeby zbudować pakiet od nowa, również gdy numer wersji pozostał ten sam.
+
+### Z paczki przygotowanej przez zespół
+
+Osoba z prawem zapisu może wybrać [Actions → ZEMOS Arch Linux → Run workflow](https://github.com/ThreeOneOne/ZEMOS/actions/workflows/arch.yml). Wybierz gałąź, a po udanym zbudowaniu pobierz archiwum `zemos-arch-…` z sekcji **Artifacts**. Rozpakuj ZIP i w katalogu z paczką wykonaj poniższe polecenie, podając nazwę pobranego pliku.
 
 ```bash
+sudo pacman -U ./zemos-0.1.0-1-any.pkg.tar.zst
+```
+
+Do usunięcia pakietu służy `sudo pacman -R zemos`. Skróty należą do użytkownika i są przechowywane oddzielnie od programu.
+
+### Uruchomienie ze źródeł
+
+Do pracy nad kodem wystarczą biblioteki systemowe oraz interpreter Pythona. Z katalogu projektu uruchom poniższe polecenia.
+
+```bash
+sudo pacman -S --needed python python-gobject gtk4 gdk-pixbuf2 librsvg adwaita-icon-theme
+/usr/bin/python -m zemos
+```
+
+## Pierwsze użycie
+
+- **Pulpit** daje szybki dostęp do plików, folderów, przeglądarki i formularza skrótu. Menu przy wpisie pozwala go edytować, odpiąć lub usunąć.
+- **Archiwum** otwiera TXT, LOG i MD jako tekst UTF-8 oraz JPG, JPEG i PNG jako zdjęcia. Tekst można zaznaczyć i skopiować przez Ctrl+C. Dla dużego dokumentu widzisz pierwsze 512 KiB. Przycisk **Otwórz w systemie** przekazuje cały plik do domyślnej aplikacji.
+- **Łączność** zawiera przeglądarkę oraz zapisane strony i programy komunikacyjne. Aby dodać Discorda, wybierz **Dodaj skrót → Aplikacja**, wyszukaj go i zapisz w sekcji **Łączność**.
+- **Programy i gry** obsługują aplikacje z menu systemu oraz gry Steam. Wybierz **Gra Steam** i wpisz cyfry z fragmentu adresu `/app/12345/`. Komunikat „Przekazano do Steam” oznacza przekazanie żądania. Steam obsługuje logowanie, instalację i start gry.
+
+Strzałki zmieniają zaznaczenie na liście, Enter otwiera wybrany element, a Esc zamyka podgląd lub formularz. W wąskim oknie przycisk **Wróć** przywraca listę z zaznaczonym plikiem.
+
+### Programy systemowe i Flatpak
+
+ZEMOS odczytuje widoczne wpisy menu przez GIO. Pod nazwą programu w formularzu znajdziesz jego identyfikator, co pomaga rozróżnić kilka instalacji. W przypadku Flatpaka aplikacja powinna być widoczna w menu bieżącej sesji pulpitu. Po instalacji obsługi Flatpaka może być potrzebne ponowne zalogowanie do sesji.
+
+Jeśli Steam nie przyjmuje żądania, użyj **Kopiuj AppID** i sprawdź, czy zainstalowany klient obsługuje adresy `steam://`. Brakujący cel skrótu można poprawić przez **Wskaż ponownie**.
+
+### Skróty i kopia zapasowa
+
+Ustawienia są w `$XDG_CONFIG_HOME/zemos/shortcuts.json`, domyślnie w `~/.config/zemos/shortcuts.json`. Poprzedni poprawny zapis trafia do `shortcuts.json.bak`. Przy uszkodzeniu konfiguracji wybierz przywrócenie kopii, jeśli jest dostępna, lub pusty pulpit. ZEMOS zachowuje uszkodzony plik pod nazwą `shortcuts.json.corrupt-…`.
+
+Odpięcie zostawia skrót w jego sekcji. Usunięcie kasuje wyłącznie wpis w ZEMOS.
+
+## Pozostałe dystrybucje
+
+Wymagany jest Python 3.10+, PyGObject, GTK 4.8+, GIO i GdkPixbuf. Dla Debiana 12 i Ubuntu 24.04 w katalogu źródeł można użyć instalatora użytkownika.
+
+```bash
+sudo apt install python3 python3-gi gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
 /usr/bin/python3 install.py
 ```
 
-Instalator kopiuje kod do `~/.local/share/zemos` (lub katalogu XDG) i dodaje aplikację ZEMOS do menu. Instalacja odbywa się w obrębie konta użytkownika.
+W Fedorze podstawowe pakiety to `python3-gobject`, `gtk4`, `gdk-pixbuf2` i `librsvg2`. Instalator `install.py` zapisuje kopię programu w katalogu danych użytkownika oraz dodaje lokalny wpis w menu. Na Archu do instalacji i aktualizacji używaj jednej wybranej metody, żeby lokalna kopia nie zasłaniała pakietu systemowego.
 
-### Obsługa
+## Dla zespołu
 
-Dodaj skrót, wybierz typ, nazwę i cel, a następnie sekcję i przypięcie. Discord oraz OBS mogą być dodane w ten sam sposób z listy aplikacji systemowych. Dla gier podaj AppID ze strony Steam. Gdy ZEMOS zgłosi „Przekazano do Steam”, żądanie zostało przekazane do systemowego programu obsługującego ten protokół.
-
-Na listach użyj strzałek i Enter. Esc zamyka podgląd lub formularz. Na małym ekranie przycisk Wróć przywraca listę. Tekst można zaznaczyć i skopiować przez Ctrl+C. Menu przy każdym skrócie pozwala go edytować, przypiąć, odpiąć lub usunąć.
-
-Dane znajdują się w `${XDG_CONFIG_HOME:-~/.config}/zemos/shortcuts.json`. Plik `shortcuts.json.bak` jest ostatnią poprawną kopią konfiguracji. Usunięcie skrótu usuwa tylko wpis w konfiguracji.
-
-## Testy
-
-```bash
-python3 -m unittest discover -s tests -p 'test_core.py' -v
-```
-
-Testy GTK/GIO wymagają Linuksa, GTK 4 oraz sesji graficznej lub Xvfb:
-
-```bash
-sudo apt install xvfb xauth dbus-x11
-xvfb-run -a dbus-run-session -- /usr/bin/python3 -m unittest discover -s tests -p 'test_gtk.py' -v
-```
-
-Stan prac oraz instrukcja kontynuacji są w [HANDOFF.md](HANDOFF.md). Pierwotne założenia i kryteria odbioru zebrano w [PLAN.txt](PLAN.txt).
+[HANDOFF.md](HANDOFF.md) zawiera mapę kodu, zadanie odbiorcze dla osoby testującej na Arch Linux i formularz wyników. Zakres pierwszej wersji opisuje [PLAN.txt](PLAN.txt).
